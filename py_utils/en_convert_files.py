@@ -17,14 +17,14 @@ def convert_file(input_file_name: str, output_file_name: str):
         raise ValueError('input_file_name must be different from output_file_name: '
                          '(input_file_name = {}, output_file_name = {})'.format(input_file_name, output_file_name))
 
+    print("Convert {} into {}".format(input_file_name, output_file_name))
     with open(input_file_name, 'r') as ifile, open(output_file_name, 'w', newline='') as ofile:
         writer = csv.writer(ofile, quoting=csv.QUOTE_NONNUMERIC)
-        reader = csv.reader(ifile, delimiter='\t')
         writer.writerow(['sentence_id', 'token_id', 'class', 'before', 'after'])
-
         sentence_id = 0
         token_id = 0
-        for i, row in tqdm(enumerate(reader)):
+        for i, line in tqdm(enumerate(ifile.readlines())):
+            row = line.strip().split('\t')
             assert len(row) == 3 or len(row) == 2
             if len(row) == 3:
                 token_class: str = row[0]
@@ -34,8 +34,8 @@ def convert_file(input_file_name: str, output_file_name: str):
                 if token_after == 'sil' or token_after == '<self>':
                     token_after = token_before
             else:
-                assert row[0] == '<eos>'
-                assert row[1] == '<eos>'
+                assert row[0] == '<eos>', "{} row[{}] = {}".format(input_file_name, i, row)
+                assert row[1] == '<eos>', "{} row[{}] = {}".format(input_file_name, i, row)
                 sentence_id += 1
                 token_id = 0
                 continue
