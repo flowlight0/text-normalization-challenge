@@ -7,9 +7,8 @@ import sys
 
 from tqdm import tqdm
 
-
 """
-Convert a format of additional datasets https://www.kaggle.com/google-nlu/text-normalization
+Convert a format of additional datasets https://github.com/rwsproat/text-normalization-data
 """
 
 
@@ -47,7 +46,6 @@ def convert_file(input_file_name: str, output_file_name: str):
 
 def main(input_file_name: str, output_file_name: str):
     input_file_zip_name = input_file_name + '.zip'
-    output_file_zip_name = output_file_name + '.zip'
 
     if not os.path.exists(input_file_name):
         if not os.path.exists(input_file_zip_name):
@@ -63,6 +61,6 @@ def main(input_file_name: str, output_file_name: str):
 
 if __name__ == '__main__':
     for i in range(100):
-        ifile = 'data/input/output-{:05d}-of-00100'.format(i)
+        ifile = 'data/input/en_with_types/output-{:05d}-of-00100'.format(i)
         ofile = ifile.replace('output', 'en')
         main(ifile, ofile)
