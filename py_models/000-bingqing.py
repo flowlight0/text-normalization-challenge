@@ -38,7 +38,7 @@ def read_dataframe(df: pd.DataFrame):
             dic[after] += 1
 
 
-files = glob.glob(DATA_INPUT_PATH + '/en-000*-00100-small')
+files = glob.glob(DATA_INPUT_PATH + '/en-000*-00100')
 for file in files:
     if os.path.basename(file) == 'en-00000-of-00100':
         continue
