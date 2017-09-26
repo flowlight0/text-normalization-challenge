@@ -10,13 +10,14 @@ import operator
 import os
 from collections import defaultdict
 
+import joblib
 import pandas as pd
 from num2words import num2words
 from tqdm import tqdm
 
 INPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/input')
 DATA_INPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/input/en_with_types')
-SUBM_PATH = os.path.join(os.path.dirname(__file__), '../data/output')
+OUTPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/output')
 
 SUB = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
@@ -37,11 +38,14 @@ def read_dataframe(df: pd.DataFrame):
             dic[after] += 1
 
 
-files = glob.glob(DATA_INPUT_PATH + '/en-000*-00100')
+files = glob.glob(DATA_INPUT_PATH + '/en-000*-00100-small')
 for file in files:
+    if os.path.basename(file) == 'en-00000-of-00100':
+        continue
     print("Started reading {}".format(file))
     read_dataframe(pd.read_csv(file).fillna(""))
     gc.collect()
+joblib.dump(value=res, filename=os.path.join(OUTPUT_PATH, 'counter.pkl'))
 
 sdict = {
     'km2': 'square kilometers',
@@ -99,5 +103,5 @@ for _, (sentence_id, token_id, before) in tqdm(enumerate(zip(df_test.sentence_id
 df_out = pd.DataFrame()
 df_out['id'] = ids
 df_out['after'] = afters
-df_out.to_csv(os.path.join(SUBM_PATH, 'baseline_ext_en.csv'), index=False, quoting=csv.QUOTE_NONNUMERIC)
+df_out.to_csv(os.path.join(OUTPUT_PATH, 'baseline_ext_en.csv'), index=False, quoting=csv.QUOTE_NONNUMERIC)
 print('Total: {} Changed: {}'.format(total, changes))
