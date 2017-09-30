@@ -15,9 +15,7 @@ import pandas as pd
 from num2words import num2words
 from tqdm import tqdm
 
-INPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/input')
-DATA_INPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/input/en_with_types')
-OUTPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/output')
+from py_models.base import DATA_INPUT_PATH, OUTPUT_PATH, INPUT_PATH
 
 SUB = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
