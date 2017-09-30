@@ -2,10 +2,7 @@ import argparse
 import os
 import pandas as pd
 
-INPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/input')
-DATA_INPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/input/en_with_types')
-OUTPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/output')
-WORKING_PATH = os.path.join(os.path.dirname(__file__), '../data/working')
+from py_models.base import WORKING_PATH
 
 
 def electronic_transformer(string: str) -> str:
@@ -50,7 +47,6 @@ def main(df):
     print("First wrong example (before): ", df_wa.before.iloc[0])
     print("First wrong example (after): ", df_wa.after.iloc[0])
     print("First wrong example (answer): ", df_wa.answer.iloc[0])
-
 
 
 if __name__ == '__main__':
