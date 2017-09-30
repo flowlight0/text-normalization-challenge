@@ -1,3 +1,4 @@
+import argparse
 import os
 import pandas as pd
 
@@ -6,9 +7,10 @@ DATA_INPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/input/en_with
 OUTPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/output')
 WORKING_PATH = os.path.join(os.path.dirname(__file__), '../data/working')
 
-count = 0
-def map_electronic(string: str) -> str:
-    global count
+
+def electronic_transformer(string: str) -> str:
+    if '_letter' not in string:
+        return string
 
     pre_answer = ''
     for token in [token for token in string.split(' ') if token != '']:
@@ -26,8 +28,6 @@ def map_electronic(string: str) -> str:
     tokens = pre_answer.split(' ')
 
     for i, token in enumerate(tokens):
-        if token == 'com' and i + 1 != len(tokens):
-            count += 1
         if len(token) == 1:
             answer.append(token)
         elif token in special_tokens:
@@ -41,7 +41,7 @@ def main(df):
     print(df['pred'].iloc[1])
     print(df['after'].iloc[1])
     print(df['before'].iloc[1])
-    df['answer'] = df['pred'].map(map_electronic)
+    df['answer'] = df['pred'].map(electronic_transformer)
 
     print("Total: ", df.shape[0])
     print("Correct: ", (df.answer == df.after).sum())
@@ -50,8 +50,6 @@ def main(df):
     print("First wrong example (before): ", df_wa.before.iloc[0])
     print("First wrong example (after): ", df_wa.after.iloc[0])
     print("First wrong example (answer): ", df_wa.answer.iloc[0])
-    print(count)
-    print(df_wa.head())
 
 
 
