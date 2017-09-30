@@ -10,6 +10,7 @@ def letters_transformer(row) -> str:
     if changed == 0:
         before = str(row['before'])
         if before.isupper():
+            print(before)
             return ' '.join(list(before.lower()))
         else:
             return row['after']
