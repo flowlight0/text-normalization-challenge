@@ -76,7 +76,7 @@ def main():
         "max_depth": 5
     }
 
-    bst = xgb.train(dtrain=D_train, num_boost_round=50, evals=[(D_train, 'train'), (D_valid, 'valid')], params=params,
+bst = xgb.train(dtrain=D_train, num_boost_round=50, evals=[(D_train, 'train'), (D_valid, 'valid')], params=params,
                     early_stopping_rounds=10)
 
     df_pred = pd.read_csv(os.path.join(OUTPUT_PATH, '001.csv'))
