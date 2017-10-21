@@ -13,11 +13,11 @@ from py_models.base import DATA_INPUT_PATH, OUTPUT_PATH
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--begin', type=int)
-    parser.add_argument('--end', type=int)
+    parser.add_argument('--first', type=int)
+    parser.add_argument('--last', type=int)
     options = parser.parse_args()
 
-    use_files = ["en-{0:05d}-00100".format(i) for i in range(options.begin, options.end)]
+    use_files = ["en-{0:05d}-00100".format(i) for i in range(options.first, options.last + 1)]
     print("Use ", use_files)
 
     res = defaultdict(lambda _ : defaultdict(lambda _ : defaultdict(int)))
@@ -32,7 +32,7 @@ def main():
             res[before][cls][after] += 1
         gc.collect()
 
-    joblib.dump(value=res, filename=os.path.join(OUTPUT_PATH, 'counter-{}-{}.pkl'))
+    joblib.dump(value=res, filename=os.path.join(OUTPUT_PATH, 'counter-{}-{}.pkl'.format(options.first, options.last)))
 
 if __name__ == '__main__':
     main()
