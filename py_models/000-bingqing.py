@@ -4,18 +4,15 @@ READ MY COMMENT BELOW
 '''
 ########################################################
 import csv
-import gc
-import glob
 import operator
 import os
-from collections import defaultdict
 
 import joblib
 import pandas as pd
 from num2words import num2words
 from tqdm import tqdm
 
-from py_models.base import DATA_INPUT_PATH, OUTPUT_PATH, INPUT_PATH
+from py_models.base import OUTPUT_PATH, INPUT_PATH
 
 SUB = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
@@ -23,27 +20,7 @@ OTH = str.maketrans("፬", "4")
 
 print('Train start...')
 
-res = defaultdict(dict)
-
-
-def read_dataframe(df: pd.DataFrame):
-    global res
-    for i, (before, after) in tqdm(enumerate(zip(df.before, df.after))):
-        dic = res[before]
-        if after not in dic:
-            dic[after] = 1
-        else:
-            dic[after] += 1
-
-
-files = glob.glob(DATA_INPUT_PATH + '/en-000*-00100')
-for file in files:
-    if os.path.basename(file) == 'en-00000-of-00100':
-        continue
-    print("Started reading {}".format(file))
-    read_dataframe(pd.read_csv(file).fillna(""))
-    gc.collect()
-joblib.dump(value=res, filename=os.path.join(OUTPUT_PATH, 'counter.pkl'))
+res = joblib.load(filename=os.path.join(OUTPUT_PATH, 'counter_light.pkl'))
 
 sdict = {
     'km2': 'square kilometers',

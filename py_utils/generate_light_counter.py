@@ -1,9 +1,10 @@
+import argparse
 import os
 from collections import defaultdict
+from typing import List
 
 import joblib
 import pandas as pd
-from typing import List
 
 
 def generate_light_counter(i_name: str, related_df_names: List[str], o_name: str):
@@ -26,14 +27,12 @@ def generate_light_counter(i_name: str, related_df_names: List[str], o_name: str
 
 
 def main():
-    INPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/input')
-    OUTPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/output')
-
-    df_names = [os.path.join(os.path.join(INPUT_PATH, 'en_train.csv')),
-                os.path.join(os.path.join(INPUT_PATH, 'en_test.csv'))]
-    input_counter_name = os.path.join(OUTPUT_PATH, 'counter.pkl')
-    output_counter_name = os.path.join(OUTPUT_PATH, 'counter_light.pkl')
-    generate_light_counter(input_counter_name, df_names, output_counter_name)
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--map', type=str)
+    parser.add_argument('--output', type=str)
+    parser.add_argument('--tables', type=str, default=[], action='append')
+    options = parser.parse_args()
+    generate_light_counter(options.map, options.tables, options.output)
 
 if __name__ == '__main__':
     main()
