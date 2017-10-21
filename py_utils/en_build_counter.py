@@ -17,13 +17,13 @@ def main():
     parser.add_argument('--end', type=int)
     options = parser.parse_args()
 
-    skip_files = ["en-{0:05d}-00100".format(i) for i in range(options.begin, options.end)]
-    print("Skip ", skip_files)
+    use_files = ["en-{0:05d}-00100".format(i) for i in range(options.begin, options.end)]
+    print("Use ", use_files)
 
     res = defaultdict(lambda _ : defaultdict(lambda _ : defaultdict(int)))
     files = glob.glob(DATA_INPUT_PATH + '/en-000*-00100')
     for file in files:
-        if os.path.basename(file) in skip_files:
+        if os.path.basename(file) not in use_files:
             continue
 
         print("Started reading {}".format(file))
