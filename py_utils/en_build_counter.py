@@ -17,7 +17,7 @@ def main():
     parser.add_argument('--end', type=int)
     options = parser.parse_args()
 
-    skip_files = ["en-{0:%05d}-00100".format(i) for i in range(options.begin, options.end)]
+    skip_files = ["en-{0:05d}-00100".format(i) for i in range(options.begin, options.end)]
     print("Skip ", skip_files)
 
     res = defaultdict(lambda _ : defaultdict(lambda _ : defaultdict(int)))
