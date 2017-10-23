@@ -1,0 +1,105 @@
+########################################################
+'''
+READ MY COMMENT BELOW
+'''
+########################################################
+import argparse
+import csv
+from collections import defaultdict, Counter
+
+import joblib
+import pandas as pd
+from num2words import num2words
+from tqdm import tqdm
+
+
+def add_most_frequent_words(counter: defaultdict):
+    for before, d1 in counter.items():
+        frequency = Counter()
+        for cls, d2 in d1.items():
+            for after, count in d2.items():
+                frequency[after] += count
+        d1['#most-frequent'] = frequency.most_common(1)[0][0]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--input', type=str)
+    parser.add_argument('--output', type=str)
+    parser.add_argument('--counter', type=str)
+    parser.add_argument('--submission', action='store_true', default=False)
+    options = parser.parse_args()
+
+    SUB = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+    SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
+    OTH = str.maketrans("፬", "4")
+
+    def translate(s: str):
+        s.translate(SUB)
+        s.translate(SUP)
+        s.translate(OTH)
+        return s
+
+    print('Train start...')
+    counter = joblib.load(filename=options.counter)
+    add_most_frequent_words(counter)
+
+    sdict = {
+        'km2': 'square kilometers',
+        'km': 'kilometers',
+        'kg': 'kilograms',
+        'lb': 'pounds',
+        'dr': 'doctor',
+        'm²': 'square meters'
+    }
+
+    total = 0
+    match = 0
+
+    df = pd.read_csv(options.input).fillna("")
+    ids = []
+    afters = []
+
+    for _, (sentence_id, token_id, before) in tqdm(enumerate(zip(df.sentence_id, df.token_id, df.before))):
+        ids.append(str(sentence_id) + '_' + str(token_id))
+
+        if before in counter:
+            afters.append(counter[before]['#most-frequent'])
+            match += 1
+        else:
+            if len(before) > 1:
+                val = before.split(',')
+                if len(val) == 2 and val[0].isdigit and val[1].isdigit:
+                    before = ''.join(val)
+
+            if before.isdigit():
+                afters.append(num2words(float(translate(before))))
+            elif len(before.split(' ')) > 1:
+                val = before.split(' ')
+                for i, v in enumerate(val):
+                    if v in counter:
+                        val[i] = counter[v]['#most-frequent']
+                    elif v.isdigit():
+                        val[i] = num2words(float(translate(v)))
+                    elif v in sdict:
+                        val[i] = sdict[v]
+                afters.append(' '.join(val))
+            else:
+                afters.append(before)
+        total += 1
+
+    print('Total: {} Changed: {}'.format(total, match))
+
+    if options.submission:
+        df_out = pd.DataFrame()
+        df_out['id'] = ids
+        df_out['after'] = afters
+        # df_out.to_csv(os.path.join(OUTPUT_PATH, 'baseline_ext_en.csv'), index=False, quoting=csv.QUOTE_NONNUMERIC)
+        df_out.to_csv(options.output, index=False, quoting=csv.QUOTE_NONNUMERIC)
+    else:
+        pass
+
+
+
+if __name__ == '__main__':
+    main()
