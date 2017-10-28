@@ -1,16 +1,19 @@
 ########################################################
 '''
-READ MY COMMENT BELOW
+
 '''
 ########################################################
 import argparse
 import csv
 from collections import defaultdict, Counter
+from logging import INFO
 
 import joblib
 import pandas as pd
 from num2words import num2words
 from tqdm import tqdm
+
+from py_models.base import default_logger, LoggingTimer
 
 
 def add_most_frequent_words(counter: defaultdict):
@@ -22,12 +25,12 @@ def add_most_frequent_words(counter: defaultdict):
         d1['#most-frequent'] = frequency.most_common(1)[0][0]
 
 
-def main():
+def main(logger):
     parser = argparse.ArgumentParser()
     parser.add_argument('--input', type=str)
     parser.add_argument('--output', type=str)
     parser.add_argument('--counter', type=str)
-    parser.add_argument('--submission', action='store_true', default=False)
+    parser.add_argument('--test', action='store_true', default=False)
     options = parser.parse_args()
 
     SUB = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
@@ -40,9 +43,11 @@ def main():
         s.translate(OTH)
         return s
 
-    print('Train start...')
-    counter = joblib.load(filename=options.counter)
-    add_most_frequent_words(counter)
+    with LoggingTimer(logger, 'Load counter', INFO):
+        counter = joblib.load(filename=options.counter)
+
+    with LoggingTimer(logger, 'Add most frequent words', INFO):
+        add_most_frequent_words(counter)
 
     sdict = {
         'km2': 'square kilometers',
@@ -90,16 +95,14 @@ def main():
 
     print('Total: {} Changed: {}'.format(total, match))
 
-    if options.submission:
+    if options.test:
         df_out = pd.DataFrame()
         df_out['id'] = ids
         df_out['after'] = afters
-        # df_out.to_csv(os.path.join(OUTPUT_PATH, 'baseline_ext_en.csv'), index=False, quoting=csv.QUOTE_NONNUMERIC)
         df_out.to_csv(options.output, index=False, quoting=csv.QUOTE_NONNUMERIC)
     else:
         pass
 
 
-
 if __name__ == '__main__':
-    main()
+    main(default_logger(__file__))
