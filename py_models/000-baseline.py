@@ -1,6 +1,9 @@
 ########################################################
 '''
-
+Example usages:
+PYTHONPATH=. python py_models/000-baseline.py --input data/input/en_test.csv --counter data/output/counter-6-100.light.pkl  --output
+PYTHONPATH=. python py_models/000-baseline.py --input data/input/en_with_types/en-00001-of-00100
+--counter data/output/counter-6-100.light.pkl  --output data/working/en-00001-of-00100.000.csv
 '''
 ########################################################
 import argparse
@@ -26,9 +29,10 @@ def add_most_frequent_words(counter: defaultdict):
 
 
 def main(logger):
+    logger.info("Started processing")
     parser = argparse.ArgumentParser()
     parser.add_argument('--input', type=str)
-    parser.add_argument('--output', type=str)
+    parser.add_argument('--output', type=str, default=None)
     parser.add_argument('--counter', type=str)
     parser.add_argument('--test', action='store_true', default=False)
     options = parser.parse_args()
@@ -93,7 +97,7 @@ def main(logger):
                 afters.append(before)
         total += 1
 
-    print('Total: {} Changed: {}'.format(total, match))
+    print('Total: {} Matched: {}'.format(total, match))
 
     if options.test:
         df_out = pd.DataFrame()
@@ -101,7 +105,12 @@ def main(logger):
         df_out['after'] = afters
         df_out.to_csv(options.output, index=False, quoting=csv.QUOTE_NONNUMERIC)
     else:
-        pass
+        df_out = pd.DataFrame()
+        df_out['sentence_id'] = df.sentence_id
+        df_out['token_id'] = df.token_id
+        df_out['after'] = afters
+        df_out.to_csv(options.output, index=False, quoting=csv.QUOTE_NONNUMERIC)
+    logger.info("Started processing")
 
 
 if __name__ == '__main__':

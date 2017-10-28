@@ -1,4 +1,0 @@
-2017-10-28 23:28:44,182 py_models/000-baseline.py 46 [INFO] Started measuring time (Load counter)
-2017-10-28 23:29:06,849 py_models/000-baseline.py 52 [INFO] Finished measuring time (Load counter): 22.7 [s]
-2017-10-28 23:29:06,849 py_models/000-baseline.py 46 [INFO] Started measuring time (Add most frequent words)
-2017-10-28 23:29:10,206 py_models/000-baseline.py 52 [INFO] Finished measuring time (Add most frequent words): 3.4 [s]
