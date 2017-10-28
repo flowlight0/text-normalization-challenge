@@ -1,6 +1,6 @@
 import os
 import time
-from logging import getLogger, StreamHandler, DEBUG, Formatter, Logger
+from logging import getLogger, StreamHandler, DEBUG, Formatter, Logger, FileHandler, INFO
 
 INPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/input')
 DATA_INPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/input/en_with_types')
@@ -8,13 +8,27 @@ OUTPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/output')
 WORKING_PATH = os.path.join(os.path.dirname(__file__), '../data/working')
 
 
-def default_logger(filename: str) -> Logger:
-    logger = getLogger(filename)
+def default_logger(caller_filename: str) -> Logger:
+    logger = getLogger(caller_filename)
+    log_fmt = Formatter('%(asctime)s %(name)s %(lineno)d [%(levelname)s] %(message)s')
     handler = StreamHandler()
-    handler.setLevel(DEBUG)
-    handler.setFormatter(Formatter('%(asctime)s %(name)s %(lineno)d [%(levelname)s] %(message)s'))
-    logger.setLevel(DEBUG)
+    handler.setLevel(INFO)
+    handler.setFormatter(log_fmt)
     logger.addHandler(handler)
+
+    caller_dirname = os.path.dirname(caller_filename)
+    caller_basename = os.path.basename(caller_filename)
+    log_filename = os.path.join(caller_dirname, 'log', caller_basename + '.log')
+    log_dirname = os.path.dirname(log_filename)
+    if not os.path.exists(log_dirname):
+        os.mkdir(log_dirname)
+
+    handler = FileHandler(log_filename)
+    handler.setLevel(DEBUG)
+    handler.setFormatter(log_fmt)
+    logger.addHandler(handler)
+
+    logger.setLevel(DEBUG)
     logger.propagate = False
     return logger
 
