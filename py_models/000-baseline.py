@@ -1,9 +1,7 @@
 ########################################################
 '''
 Example usages:
-PYTHONPATH=. python py_models/000-baseline.py --input data/input/en_test.csv --counter data/output/counter-6-100.light.pkl  --output
-PYTHONPATH=. python py_models/000-baseline.py --input data/input/en_with_types/en-00001-of-00100
---counter data/output/counter-6-100.light.pkl  --output data/working/en-00001-of-00100.000.csv
+PYTHONPATH=. python py_models/000-baseline.py --input data/input/en_with_types/en-00001-of-00100 --counter data/output/counter-6-100.light.pkl  --output data/working/en-00001-of-00100.000.csv
 '''
 ########################################################
 import argparse
@@ -108,9 +106,9 @@ def main(logger):
         df_out = pd.DataFrame()
         df_out['sentence_id'] = df.sentence_id
         df_out['token_id'] = df.token_id
-        df_out['after'] = afters
+        df_out['prediction'] = afters
         df_out.to_csv(options.output, index=False, quoting=csv.QUOTE_NONNUMERIC)
-    logger.info("Started processing")
+    logger.info("Finished processing")
 
 
 if __name__ == '__main__':
