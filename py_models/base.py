@@ -34,7 +34,7 @@ def default_logger(caller_filename: str) -> Logger:
 
 
 class LoggingTimer:
-    def __init__(self, logger: Logger, msg: str, logging_level=DEBUG):
+    def __init__(self, logger: Logger, msg: str, logging_level=INFO):
         self.logger = logger
         self.msg = msg
         self.logging_level = logging_level
