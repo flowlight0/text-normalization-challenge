@@ -3,6 +3,10 @@ import os
 import time
 from logging import getLogger, StreamHandler, DEBUG, Formatter, Logger, FileHandler, INFO
 
+import gc
+import joblib
+import pandas
+
 INPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/input')
 DATA_INPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/input/en_with_types')
 OUTPUT_PATH = os.path.join(os.path.dirname(__file__), '../data/output')
@@ -61,3 +65,35 @@ def generate_data_files(first: int, last: int):
         if os.path.basename(file) not in filtered_basenames:
             continue
         yield file
+
+
+def read_single_df(df_file: str, df_id: int):
+    df = pandas.read_csv(df_file, na_values='', dtype={
+        "sentence_id": int,
+        "token_id": int,
+        "class": str,
+        "before": str,
+        "after": str
+    })
+    df['df_id'] = df_id
+    return df
+
+
+def read_counter(counter_file: str):
+    return joblib.load(counter_file)
+
+
+def read_single_df_with_prediction(df_file: str, df_id: int, pred_file: str, counter_file: str):
+    df_data = read_single_df(df_file, df_id)
+    df_pred = pandas.read_csv(pred_file)
+    assert len(df_data) == len(df_pred)
+
+    res = df_data.merge(df_pred.reset_index(), on=['sentence_id', 'token_id'], how='inner')
+    assert len(res) == len(df_data)
+    del df_data, df_pred
+
+    counter = read_counter(counter_file)
+    res['counter'] = res.before.astype(str).map(lambda s: s in counter)
+    gc.collect()
+
+    return res
