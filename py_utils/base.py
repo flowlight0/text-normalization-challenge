@@ -1,3 +1,4 @@
+import glob
 import os
 import time
 from logging import getLogger, StreamHandler, DEBUG, Formatter, Logger, FileHandler, INFO
@@ -51,3 +52,12 @@ class LoggingTimer:
         if exc_type is None:
             self.logger.log(self.logging_level, "Finished measuring time (%s): %.1f [s]", self.msg, self.elapsed_time)
         return False
+
+
+def generate_data_files(first: int, last: int):
+    files = glob.glob(DATA_INPUT_PATH + '/en-000*-00100')
+    filtered_basenames = ["en-{0:05d}-of-00100".format(i) for i in range(first, last + 1)]
+    for file in files:
+        if os.path.basename(file) not in filtered_basenames:
+            continue
+        yield file
