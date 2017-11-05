@@ -1,10 +1,11 @@
 import csv
 import os
+
 import pandas as pd
 import xgboost as xgb
 from sklearn.model_selection import train_test_split
 
-from py_models.base import INPUT_PATH, OUTPUT_PATH
+from py_utils.base import INPUT_PATH, OUTPUT_PATH
 
 
 def get_prev_word(df, idx, offset):
@@ -53,6 +54,7 @@ def get_matrix(df_original, df_hyphen):
     tmp[number_diff_feature] = number_diffs
     return tmp, feature_columns
 
+
 def main():
     df_train = pd.read_csv(os.path.join(INPUT_PATH, 'en_train.csv'))
     df_test = pd.read_csv(os.path.join(INPUT_PATH, 'en_test.csv'))
@@ -60,7 +62,7 @@ def main():
     df_train_hyphen = df_train[df_train.before == '-']
     df_test_hyphen = df_test[df_test.before == '-']
 
-    X, feature_columns =  get_matrix(df_train, df_train_hyphen)
+    X, feature_columns = get_matrix(df_train, df_train_hyphen)
     y = (df_train_hyphen.after == '-').astype(int)
 
     X_train, X_valid, y_train, y_valid = train_test_split(X, y, test_size=0.3, random_state=114514)

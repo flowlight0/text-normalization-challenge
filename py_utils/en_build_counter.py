@@ -8,7 +8,7 @@ import joblib
 import pandas as pd
 from tqdm import tqdm
 
-from py_models.base import DATA_INPUT_PATH, OUTPUT_PATH
+from py_utils.base import DATA_INPUT_PATH, OUTPUT_PATH
 
 
 def main():

@@ -6,7 +6,7 @@ import pandas as pd
 import xgboost as xgb
 from sklearn.model_selection import train_test_split
 
-from py_models.base import INPUT_PATH, default_logger, LoggingTimer, OUTPUT_PATH
+from py_utils.base import INPUT_PATH, default_logger, LoggingTimer, OUTPUT_PATH
 
 mem = joblib.Memory(cachedir='cache', verbose=1)
 

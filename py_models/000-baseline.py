@@ -14,7 +14,7 @@ import pandas as pd
 from num2words import num2words
 from tqdm import tqdm
 
-from py_models.base import default_logger, LoggingTimer
+from py_utils.base import default_logger, LoggingTimer
 
 
 def add_most_frequent_words(counter: defaultdict):

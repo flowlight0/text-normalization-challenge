@@ -4,8 +4,8 @@ import os
 import joblib
 import pandas as pd
 
-from py_models.base import INPUT_PATH, OUTPUT_PATH
 from py_models.letters_transformer import letters_transformer
+from py_utils.base import INPUT_PATH, OUTPUT_PATH
 
 
 def main():
