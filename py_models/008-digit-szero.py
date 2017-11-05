@@ -1,3 +1,4 @@
+import csv
 import gc
 import os
 from collections import defaultdict
@@ -203,6 +204,27 @@ def main():
 
     bst, encoder = build_model()
 
+    with LoggingTimer(logger, "Predict class"):
+        data, feature_columns, label_column = create_features_(df_test)
+        X_test = data[feature_columns]
+        D_test = xgboost.DMatrix(X_test)
+        p_test = bst.predict(D_test)
+        p_class = encoder.inverse_transform(p_test.astype(int))
+        data['class'] = list(p_class)
+
+    with LoggingTimer(logger, "Create new prediction"):
+        df_pred = pandas.read_csv(os.path.join(OUTPUT_PATH, '007.csv'), quoting=csv.QUOTE_NONNUMERIC)
+        new_after = []
+        index2pred = dict()
+        for sentence_id, token_id, before, c in zip(data.sentence_id, data.token_id, data.before, data['class']):
+            key = "{}_{}".format(sentence_id, token_id)
+            value = counter[str(before)][c].most_common(1)[0][0]
+            index2pred[key] = value
+
+        for index, (i, after) in tqdm(enumerate(zip(df_pred.id, df_pred.after))):
+            new_after.append(index2pred[i] if i in index2pred else after)
+        df_pred['after'] = new_after
+        df_pred.to_csv(os.path.join(OUTPUT_PATH, '008.csv'), index=False, quoting=csv.QUOTE_NONNUMERIC)
 
 
 if __name__ == '__main__':
