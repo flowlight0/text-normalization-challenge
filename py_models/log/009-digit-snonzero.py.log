@@ -1,0 +1,17 @@
+2017-11-07 00:58:30,499 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 51 [INFO] Started measuring time (Main)
+2017-11-07 00:58:30,500 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 51 [INFO] Started measuring time (Load training dataset)
+2017-11-07 00:58:31,338 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 57 [INFO] Finished measuring time (Load training dataset): 0.8 [s]
+2017-11-07 00:58:31,338 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 51 [INFO] Started measuring time (Load test dataset)
+2017-11-07 00:58:31,445 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 57 [INFO] Finished measuring time (Load test dataset): 0.1 [s]
+2017-11-07 00:58:31,700 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 192 [INFO] Baseline accuracy: 0.985007524105003
+2017-11-07 00:58:31,700 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 51 [INFO] Started measuring time (Load training dataset)
+2017-11-07 00:58:32,618 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 57 [INFO] Finished measuring time (Load training dataset): 0.9 [s]
+2017-11-07 00:58:37,968 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 51 [INFO] Started measuring time (feature_preprocessing)
+2017-11-07 00:58:38,100 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 57 [INFO] Finished measuring time (feature_preprocessing): 0.1 [s]
+2017-11-07 00:58:38,534 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 175 [INFO] Parameter: {'objective': 'multi:softmax', 'eval_metric': 'merror', 'eta': 0.03, 'max_depth': 8, 'colsample_bylevel': 0.5, 'num_class': 4}
+2017-11-07 00:58:45,984 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 180 [INFO] Accuracy: 0.992899
+2017-11-07 00:58:46,015 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 51 [INFO] Started measuring time (Predict class)
+2017-11-07 00:58:46,618 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 57 [INFO] Finished measuring time (Predict class): 0.6 [s]
+2017-11-07 00:58:46,618 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 51 [INFO] Started measuring time (Create new prediction)
+2017-11-07 00:58:49,502 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 57 [INFO] Finished measuring time (Create new prediction): 2.9 [s]
+2017-11-07 00:58:49,590 /Users/takanori/Study/machine-learning/Kaggle/text-normalization-challenge/py_models/009-digit-snonzero.py 57 [INFO] Finished measuring time (Main): 19.1 [s]
