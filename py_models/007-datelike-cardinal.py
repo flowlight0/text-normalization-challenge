@@ -11,6 +11,8 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
 from tqdm import tqdm
 
+from py_models.utils import token_concat
+
 warnings.filterwarnings('ignore')
 
 import pandas
@@ -20,15 +22,6 @@ from py_utils.base import read_single_df_with_prediction, read_counter, default_
     WORKING_PATH, OUTPUT_PATH, INPUT_PATH
 
 mem = joblib.Memory(cachedir='cache', verbose=1)
-
-
-def token_concat(group):
-    group = group.sort_values(by='token_id')
-    return pandas.Series({
-        'sentence_before': list(group['before'].astype(str)),
-        'sentence_after': list(group['after'].astype(str)),
-        'sentence_class': list(group['class'].astype(str))
-    })
 
 
 def get(sentence: List[str], index: int) -> str:
