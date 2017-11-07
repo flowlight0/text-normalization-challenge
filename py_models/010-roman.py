@@ -5,6 +5,7 @@ from collections import defaultdict
 from typing import List
 
 import joblib
+import math
 import pandas
 import spacy
 import xgboost
@@ -131,6 +132,9 @@ def create_features_(df, counter):
         else:
             return s[-1] == '-' and s[:-1].isdigit()
 
+    def counter_total(d):
+        return sum([sum(d[cls].values()) for cls in d.keys()])
+
     class TabTokenizer(object):
         def __init__(self, nlp):
             self.vocab = nlp.vocab
@@ -169,8 +173,10 @@ def create_features_(df, counter):
         features['has_letters'].append('LETTERS' in counter[before])
         features['has_cardinal'].append('CARDINAL' in counter[before])
         features['prev_upper'].append(is_upper_begin(get(sentence, token_id - 1)))
-        features['prev_chapter'].append(get(sentence, token_id - 1).lower() == 'chapter')
-        features['prev_volume'].append(get(sentence, token_id - 1).lower() == 'volume')
+        features['prev_chapter'].append(get(sentence, token_id - 1).lower() in ['chapter', 'ch'])
+        features['prev_volume'].append(get(sentence, token_id - 1).lower() in ['volume', 'vol'])
+        features['next_corps'].append(get(sentence, token_id - 1).lower() == 'corps')
+        features['next_part_mark_class'].append(get(sentence, token_id - 1).lower() in ['part', 'class', 'division', 'mark'])
         features['prev_double_quote'].append(get(sentence, token_id - 1).lower() == '"')
         features['prev_contain_alnum'].append(any(t.isalnum() for t in get(sentence, token_id - 1)))
         features['prev_entity'].append(doc[token_id - 1].ent_type if token_id > 0 else -100)
@@ -193,6 +199,7 @@ def create_features_(df, counter):
         features['cardinal_fraction'].append(float(cardinal_count) / total_count)
         features['digit_fraction'].append(float(digit_count) / total_count)
         features['letters_fraction'].append(float(letters_count) / total_count)
+        features['prev_nolower'].append(counter_total(counter[before.lower()]) == 0)
 
 
 
