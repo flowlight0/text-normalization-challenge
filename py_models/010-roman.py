@@ -125,6 +125,12 @@ def create_features_(df, counter):
     def is_upper_begin(s: str) -> bool:
         return s[0].isupper() if len(s) > 0 else False
 
+    def number_with_hyphen(s: str) -> bool:
+        if len(s) == 0:
+            return False
+        else:
+            return s[-1] == '-' and s[:-1].isdigit()
+
     class TabTokenizer(object):
         def __init__(self, nlp):
             self.vocab = nlp.vocab
@@ -142,6 +148,14 @@ def create_features_(df, counter):
 
     for i, (token_id, before, sentence) in tqdm(enumerate(zip(df.token_id, df.before, df.sentence_before))):
         doc = nlp('\t'.join(sentence))
+
+        dic = counter[before]
+        ordinal_count = dic['ORDINAL'].most_common(1)[0][1]  if 'ORDINAL' in dic else 0
+        cardinal_count = dic['CARDINAL'].most_common(1)[0][1]  if 'CARDINAL' in dic else 0
+        digit_count = dic['DIGIT'].most_common(1)[0][1]  if 'DIGIT' in dic else 0
+        letters_count = dic['LETTERS'].most_common(1)[0][1] if 'LETTERS' in dic else 0
+        total_count = ordinal_count + cardinal_count + digit_count + letters_count
+
         assert len(doc) == len(sentence), '{} {}'.format(sentence, doc)
         features['is_I'].append(before.strip() == 'I')
         features['is_i'].append(before.strip() == 'i')
@@ -149,6 +163,7 @@ def create_features_(df, counter):
         features['length'].append(len(before.strip()))
         features['next_number'].append(get(sentence, token_id + 1).isdigit())
         features['prev_number'].append(get(sentence, token_id - 1).isdigit())
+        features['prev_number_with_hyphen'].append(number_with_hyphen(get(sentence, token_id - 1)))
         features['has_plain'].append('PLAIN' in counter[before])
         features['has_digit'].append('DIGIT' in counter[before])
         features['has_letters'].append('LETTERS' in counter[before])
@@ -162,6 +177,8 @@ def create_features_(df, counter):
         features['next_entity'].append(doc[token_id + 1].ent_type if token_id + 1 < len(doc) else -100)
         features['prev_pos'].append(doc[token_id - 1].pos if token_id > 0 else -100)
         features['next_pos'].append(doc[token_id + 1].pos if token_id + 1 < len(doc) else -100)
+        features['prev_pos_pr'].append(doc[token_id - 1].pos_.startswith('PR') if token_id > 0 else False)
+        features['next_pos_pr'].append(doc[token_id + 1].pos_.startswith('PR') if token_id + 1 < len(doc) else False)
         features['prev_tag'].append(doc[token_id - 1].tag if token_id > 0 else -100)
         features['next_tag'].append(doc[token_id + 1].tag if token_id + 1 < len(doc) else -100)
 
@@ -171,6 +188,11 @@ def create_features_(df, counter):
         features['next_pos2'].append(doc[token_id + 2].pos if token_id + 2 < len(doc) else -100)
         features['prev_tag2'].append(doc[token_id - 2].tag if token_id > 1 else -100)
         features['next_tag2'].append(doc[token_id + 2].tag if token_id + 2 < len(doc) else -100)
+
+        features['ordinal_fraction'].append(float(ordinal_count) / total_count)
+        features['cardinal_fraction'].append(float(cardinal_count) / total_count)
+        features['digit_fraction'].append(float(digit_count) / total_count)
+        features['letters_fraction'].append(float(letters_count) / total_count)
 
 
 
