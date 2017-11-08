@@ -99,13 +99,30 @@ def load_test_table():
 
 
 @mem.cache
-def load_smaller_counter(token_set):
+def load_smaller_counter():
     with LoggingTimer(logger, "Load counter"):
         counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
 
+    before_set = set()
+    with LoggingTimer(logger, "Load datasets"):
+        df0 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00000-of-00100'), 0,
+                                             os.path.join(WORKING_PATH, 'en-00000-of-00100.000.csv'),
+                                             os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
+        df1 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00001-of-00100'), 1,
+                                             os.path.join(WORKING_PATH, 'en-00001-of-00100.000.csv'),
+                                             os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
+        df_test = pandas.read_csv(os.path.join(INPUT_PATH, 'en_test.csv'), na_values='', dtype={
+            "sentence_id": int,
+            "token_id": int,
+            "before": str,
+        })
+        before_set = before_set.union(set(df0.before))
+        before_set = before_set.union(set(df1.before))
+        before_set = before_set.union(set(df_test.before))
+
     new_counter = defaultdict(dict)
     for k, v in counter.items():
-        if k in token_set:
+        if k in before_set or k.lower() in before_set:
             new_counter[k] = v
     return new_counter
 
@@ -154,9 +171,9 @@ def create_features_(df, counter):
         doc = nlp('\t'.join(sentence))
 
         dic = counter[before]
-        ordinal_count = dic['ORDINAL'].most_common(1)[0][1]  if 'ORDINAL' in dic else 0
-        cardinal_count = dic['CARDINAL'].most_common(1)[0][1]  if 'CARDINAL' in dic else 0
-        digit_count = dic['DIGIT'].most_common(1)[0][1]  if 'DIGIT' in dic else 0
+        ordinal_count = dic['ORDINAL'].most_common(1)[0][1] if 'ORDINAL' in dic else 0
+        cardinal_count = dic['CARDINAL'].most_common(1)[0][1] if 'CARDINAL' in dic else 0
+        digit_count = dic['DIGIT'].most_common(1)[0][1] if 'DIGIT' in dic else 0
         letters_count = dic['LETTERS'].most_common(1)[0][1] if 'LETTERS' in dic else 0
         total_count = ordinal_count + cardinal_count + digit_count + letters_count
 
@@ -177,7 +194,7 @@ def create_features_(df, counter):
         features['prev_chapter'].append(get(sentence, token_id - 1).lower() in ['chapter', 'ch'])
         features['prev_volume'].append(get(sentence, token_id - 1).lower() in ['volume', 'vol'])
         features['next_corps'].append(get(sentence, token_id + 1).lower() == 'corps')
-        features['prev_part_mark_class'].append(get(sentence, token_id - 1).lower() in ['part', 'class', 'division', 'mark'])
+        features['prev_part_mark_class'].append(get(sentence, token_id - 1).lower() in ['part', 'class', 'division', 'mark', 'grade', 'version'])
         features['prev_double_quote'].append(get(sentence, token_id - 1).lower() == '"')
         features['prev_contain_alnum'].append(any(t.isalnum() for t in get(sentence, token_id - 1)))
         features['prev_entity'].append(doc[token_id - 1].ent_type if token_id > 0 else -100)
@@ -188,6 +205,10 @@ def create_features_(df, counter):
         features['next_pos_pr'].append(doc[token_id + 1].pos_.startswith('PR') if token_id + 1 < len(doc) else False)
         features['prev_tag'].append(doc[token_id - 1].tag if token_id > 0 else -100)
         features['next_tag'].append(doc[token_id + 1].tag if token_id + 1 < len(doc) else -100)
+        features['prev_iob'].append(doc[token_id - 1].ent_iob if token_id > 0 else -100)
+        features['next_iob'].append(doc[token_id + 1].ent_iob if token_id + 1 < len(doc) else -100)
+        features['prev_dep'].append(doc[token_id - 1].dep if token_id > 0 else -100)
+        features['next_dep'].append(doc[token_id + 1].dep if token_id + 1 < len(doc) else -100)
 
         features['prev_entity2'].append(doc[token_id - 2].ent_type if token_id > 1 else -100)
         features['next_entity2'].append(doc[token_id + 2].ent_type if token_id + 2 < len(doc) else -100)
@@ -200,7 +221,10 @@ def create_features_(df, counter):
         features['cardinal_fraction'].append(float(cardinal_count) / total_count)
         features['digit_fraction'].append(float(digit_count) / total_count)
         features['letters_fraction'].append(float(letters_count) / total_count)
-        features['prev_nolower'].append(counter_total(counter[before.lower()]) == 0)
+        prev = get(sentence, token_id - 1)
+        features['prev_nolower'].append(counter_total(counter[prev.lower()]) == 0)
+        features['prev_ltlower'].append(counter_total(counter[prev.lower()]) > counter_total(counter[prev]))
+
 
 
 
@@ -247,7 +271,7 @@ def main():
         df_train = load_train_table()
     with LoggingTimer(logger, "Load test dataset"):
         df_test = load_test_table()
-    counter = load_smaller_counter(set(df_train.before).union(set(df_test.before)))
+    counter = load_smaller_counter()
 
     logger.info("Baseline accuracy: {}".format((df_train.prediction == df_train.after).mean()))
     bst, encoder = build_model(counter)
