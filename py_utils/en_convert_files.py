@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+import argparse
 import csv
 import os
 import subprocess
@@ -60,7 +61,11 @@ def main(input_file_name: str, output_file_name: str):
         convert_file(input_file_name, output_file_name)
 
 if __name__ == '__main__':
-    for i in range(100):
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--first', type=int)
+    parser.add_argument('--last', type=int)
+    options = parser.parse_args()
+    for i in range(options.first, options.last + 1):
         ifile = 'data/input/en_with_types/output-{:05d}-of-00100'.format(i)
         ofile = ifile.replace('output', 'en')
         main(ifile, ofile)
