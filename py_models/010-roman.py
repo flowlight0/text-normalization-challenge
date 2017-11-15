@@ -1,6 +1,4 @@
 import csv
-import gc
-import os
 from collections import defaultdict
 from typing import List
 
@@ -14,8 +12,7 @@ from spacy.tokens.doc import Doc
 from tqdm import tqdm
 
 from py_models.utils import token_concat, default_options, default_dataframe
-from py_utils.base import default_logger, LoggingTimer, read_single_df_with_prediction, read_counter, DATA_INPUT_PATH, \
-    WORKING_PATH, OUTPUT_PATH, INPUT_PATH
+from py_utils.base import default_logger, LoggingTimer, read_counter
 
 mem = joblib.Memory(cachedir='cache', verbose=1)
 

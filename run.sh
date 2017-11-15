@@ -45,3 +45,14 @@ PYTHONPATH=. python py_models/009-digit-snonzero.py --input data/output/008_2.cs
 --test_file ${TEST} --counter ${COUNTER}
 fi
 
+if [ ! -e data/output/010_2.csv ]; then
+PYTHONPATH=. python py_models/010-roman.py --input data/output/009_2.csv --output data/output/010_2.csv \
+--test_file ${TEST} --counter ${COUNTER}
+fi
+
+if [ ! -e data/output/011_2.csv ]; then
+PYTHONPATH=. python py_models/011-letter.py --input data/output/010_2.csv --output data/output/011_2.csv \
+--test_file ${TEST} --counter ${COUNTER}
+fi
+
+

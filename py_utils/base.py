@@ -1,9 +1,9 @@
+import gc
 import glob
 import os
 import time
 from logging import getLogger, StreamHandler, DEBUG, Formatter, Logger, FileHandler, INFO
 
-import gc
 import joblib
 import pandas
 
@@ -100,3 +100,11 @@ def read_single_df_with_prediction_(df_file: str, df_id: int, pred_file: str, co
 
 def read_single_df_with_prediction(df_file: str, df_id: int, pred_file: str, counter_file: str):
     return read_single_df_with_prediction_(df_file, df_id, pred_file, read_counter(counter_file))
+
+
+def read_test(test_file: str):
+    return pandas.read_csv(test_file, na_values='', dtype={
+        "sentence_id": int,
+        "token_id": int,
+        "before": str,
+    })

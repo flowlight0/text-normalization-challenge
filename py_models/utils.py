@@ -37,3 +37,10 @@ def default_dataframe(counter):
     del df0, df1
     gc.collect()
     return df
+
+
+def counter_total(d):
+    return sum([sum(d[cls].values()) for cls in d.keys()])
+
+def counter_class_total(d, cls):
+    return sum(d[cls].values())
