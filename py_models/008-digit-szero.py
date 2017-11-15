@@ -1,3 +1,4 @@
+import argparse
 import csv
 import gc
 import os
@@ -11,30 +12,32 @@ from sklearn.cross_validation import train_test_split
 from sklearn.preprocessing import LabelEncoder
 from tqdm import tqdm
 
-from py_models.utils import token_concat
-from py_utils.base import default_logger, LoggingTimer, read_single_df_with_prediction, read_counter, DATA_INPUT_PATH, \
-    WORKING_PATH, OUTPUT_PATH, INPUT_PATH
+from py_models.utils import token_concat, default_options
+from py_utils.base import default_logger, LoggingTimer, read_counter, DATA_INPUT_PATH, \
+    WORKING_PATH, OUTPUT_PATH, INPUT_PATH, read_single_df_with_prediction_
 
 mem = joblib.Memory(cachedir='cache', verbose=1)
 
-@mem.cache
-def load_train_table():
-    with LoggingTimer(logger, "Load dataframes"):
-        df0 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00000-of-00100'), 0,
-                                             os.path.join(WORKING_PATH, 'en-00000-of-00100.000.csv'),
-                                             os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
-        df1 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00001-of-00100'), 1,
-                                             os.path.join(WORKING_PATH, 'en-00001-of-00100.000.csv'),
-                                             os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
 
+@mem.cache
+def load_train_table(options):
+    with LoggingTimer(logger, "Load counter"):
+        counter = read_counter(options.counter)
+
+    with LoggingTimer(logger, "Load dataframes"):
+        df0 = read_single_df_with_prediction_(os.path.join(DATA_INPUT_PATH, 'en-00000-of-00100'), 0,
+                                              os.path.join(WORKING_PATH, 'en-00000-of-00100.000.csv'),
+                                              counter)
+        df1 = read_single_df_with_prediction_(os.path.join(DATA_INPUT_PATH, 'en-00001-of-00100'), 1,
+                                              os.path.join(WORKING_PATH, 'en-00001-of-00100.000.csv'),
+                                              counter)
         df1['sentence_id'] += df0.sentence_id.max() + 1
         df: pandas.DataFrame = pandas.concat([df0, df1])
         del df0, df1
         gc.collect()
 
-    with LoggingTimer(logger, "Load counter"):
-        counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
     return nonzero_digits_table(df, counter)
+
 
 def nonzero_digits_table(df, counter):
     with LoggingTimer(logger, "Compute before set"):
@@ -58,34 +61,25 @@ def nonzero_digits_table(df, counter):
         df_sentences.reset_index(inplace=True)
         return df[df.before.astype(str).isin(before_set)].merge(df_sentences, on=['sentence_id'], how='inner')
 
+
 def get_contexts(df, before_set):
     tmp_df = df[df.before.astype(str).isin(before_set)][['sentence_id']]
     tmp_df.drop_duplicates(inplace=True)
     sen_df = df.merge(tmp_df, on=['sentence_id'], how='inner')
     return sen_df.groupby(by=['sentence_id']).apply(token_concat)
 
+
 @mem.cache
-def load_test_table():
-    df_test = pandas.read_csv(os.path.join(INPUT_PATH, 'en_test.csv'), na_values='', dtype={
+def load_test_table(options):
+    df_test = pandas.read_csv(options.test_file, na_values='', dtype={
         "sentence_id": int,
         "token_id": int,
         "before": str,
     })
 
     with LoggingTimer(logger, "Load counter"):
-        counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
+        counter = read_counter(options.counter)
     return nonzero_digits_table(df_test, counter)
-
-@mem.cache
-def load_smaller_counter(token_set):
-    with LoggingTimer(logger, "Load counter"):
-        counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
-
-    new_counter = defaultdict(dict)
-    for k, v in counter.items():
-        if k in token_set:
-            new_counter[k] = v
-    return new_counter
 
 
 def create_features_(df):
@@ -165,9 +159,9 @@ def create_features_(df):
     return res, columns, 'class'
 
 
-def build_model():
+def build_model(options):
     with LoggingTimer(logger, "Load training dataset"):
-        df_train = load_train_table()
+        df_train = load_train_table(options)
         df_train['class'] = df_train['class'].map(lambda s: 'CARDINAL' if s == 'DECIMAL' else s)
 
     data, feature_columns, label_column = create_features_(df_train)
@@ -195,14 +189,17 @@ def build_model():
 
 
 def main():
+    options = default_options()
+
     with LoggingTimer(logger, "Load training dataset"):
-        df_train = load_train_table()
+        df_train = load_train_table(options)
     with LoggingTimer(logger, "Load test dataset"):
-        df_test = load_test_table()
-    counter = load_smaller_counter(set(df_train.before).union(set(df_test.before)))
+        df_test = load_test_table(options)
+    with LoggingTimer(logger, "Load counter"):
+        counter = read_counter(options.counter)
     logger.info("Baseline accuracy: {}".format((df_train.prediction == df_train.after).mean()))
 
-    bst, encoder = build_model()
+    bst, encoder = build_model(options)
 
     with LoggingTimer(logger, "Predict class"):
         data, feature_columns, label_column = create_features_(df_test)
@@ -213,7 +210,7 @@ def main():
         data['class'] = list(p_class)
 
     with LoggingTimer(logger, "Create new prediction"):
-        df_pred = pandas.read_csv(os.path.join(OUTPUT_PATH, '007.csv'), quoting=csv.QUOTE_NONNUMERIC)
+        df_pred = pandas.read_csv(options.input, quoting=csv.QUOTE_NONNUMERIC)
         new_after = []
         index2pred = dict()
         for sentence_id, token_id, before, c in zip(data.sentence_id, data.token_id, data.before, data['class']):
@@ -224,8 +221,7 @@ def main():
         for index, (i, after) in tqdm(enumerate(zip(df_pred.id, df_pred.after))):
             new_after.append(index2pred[i] if i in index2pred else after)
         df_pred['after'] = new_after
-        df_pred.to_csv(os.path.join(OUTPUT_PATH, '008.csv'), index=False, quoting=csv.QUOTE_NONNUMERIC)
-
+        df_pred.to_csv(options.output, index=False, quoting=csv.QUOTE_NONNUMERIC)
 
 if __name__ == '__main__':
     logger = default_logger(__file__)

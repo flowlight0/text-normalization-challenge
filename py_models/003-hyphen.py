@@ -1,11 +1,15 @@
+import argparse
 import csv
 import os
 
+import joblib
 import pandas as pd
 import xgboost as xgb
 from sklearn.model_selection import train_test_split
 
-from py_utils.base import INPUT_PATH, OUTPUT_PATH
+from py_utils.base import INPUT_PATH, OUTPUT_PATH, LoggingTimer, default_logger
+
+mem = joblib.Memory(cachedir='cache', verbose=1)
 
 
 def get_prev_word(df, idx, offset):
@@ -56,8 +60,14 @@ def get_matrix(df_original, df_hyphen):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--input', type=str)
+    parser.add_argument('--output', type=str, default=None)
+    parser.add_argument('--test_file', type=str)
+    options = parser.parse_args()
+
     df_train = pd.read_csv(os.path.join(INPUT_PATH, 'en_train.csv'))
-    df_test = pd.read_csv(os.path.join(INPUT_PATH, 'en_test.csv'))
+    df_test = pd.read_csv(options.test_file)
 
     df_train_hyphen = df_train[df_train.before == '-']
     df_test_hyphen = df_test[df_test.before == '-']
@@ -81,10 +91,12 @@ def main():
     bst = xgb.train(dtrain=D_train, num_boost_round=50, evals=[(D_train, 'train'), (D_valid, 'valid')], params=params,
                     early_stopping_rounds=10)
 
-    df_pred = pd.read_csv(os.path.join(OUTPUT_PATH, '001.csv'))
+    df_pred = pd.read_csv(options.input)
     df_pred.loc[X_test.index, 'after'] = list(map(lambda b: '-' if b else 'to', (bst.predict(D_test) > 0.5)))
-    df_pred.to_csv(os.path.join(OUTPUT_PATH, '003.csv'), index=False, quoting=csv.QUOTE_NONNUMERIC)
+    df_pred.to_csv(options.output, index=False, quoting=csv.QUOTE_NONNUMERIC)
 
 
 if __name__ == '__main__':
-    main()
+    logger = default_logger(__file__)
+    with LoggingTimer(logger, "Main"):
+        main()
