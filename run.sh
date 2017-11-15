@@ -55,4 +55,6 @@ PYTHONPATH=. python py_models/011-letter.py --input data/output/010_2.csv --outp
 --test_file ${TEST} --counter ${COUNTER}
 fi
 
-
+if [ ! -e data/output/012_2.csv ]; then
+PYTHONPATH=. python py_models/012-plain-hyphen.py --input data/output/011_2.csv --output data/output/012_2.csv
+fi
