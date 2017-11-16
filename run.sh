@@ -62,3 +62,7 @@ fi
 if [ ! -e data/output/013_2.csv ]; then
 PYTHONPATH=. python py_models/013-plain-hyphen_v2.py --input data/output/011_2.csv --output data/output/013_2.csv
 fi
+
+if [ ! -e data/output/014_2.csv ]; then
+PYTHONPATH=. python py_models/014-plain-hyphen_v3.py --input data/output/011_2.csv --output data/output/014_2.csv
+fi
