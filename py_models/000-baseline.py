@@ -40,9 +40,9 @@ def main(logger):
     OTH = str.maketrans("፬", "4")
 
     def translate(s: str):
-        s.translate(SUB)
-        s.translate(SUP)
-        s.translate(OTH)
+        s = s.translate(SUB)
+        s = s.translate(SUP)
+        s = s.translate(OTH)
         return s
 
     with LoggingTimer(logger, 'Load counter', INFO):

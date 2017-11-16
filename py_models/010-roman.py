@@ -1,11 +1,8 @@
 import csv
-import gc
-import os
 from collections import defaultdict
 from typing import List
 
 import joblib
-import math
 import pandas
 import spacy
 import xgboost
@@ -14,9 +11,8 @@ from sklearn.preprocessing import LabelEncoder
 from spacy.tokens.doc import Doc
 from tqdm import tqdm
 
-from py_models.utils import token_concat
-from py_utils.base import default_logger, LoggingTimer, read_single_df_with_prediction, read_counter, DATA_INPUT_PATH, \
-    WORKING_PATH, OUTPUT_PATH, INPUT_PATH
+from py_models.utils import token_concat, default_options, default_dataframe
+from py_utils.base import default_logger, LoggingTimer, read_counter
 
 mem = joblib.Memory(cachedir='cache', verbose=1)
 
@@ -46,22 +42,11 @@ def diverse_output(counter, s):
 
 
 @mem.cache
-def load_train_table():
-    with LoggingTimer(logger, "Load dataframes"):
-        df0 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00000-of-00100'), 0,
-                                             os.path.join(WORKING_PATH, 'en-00000-of-00100.000.csv'),
-                                             os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
-        df1 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00001-of-00100'), 1,
-                                             os.path.join(WORKING_PATH, 'en-00001-of-00100.000.csv'),
-                                             os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
-
-        df1['sentence_id'] += df0.sentence_id.max() + 1
-        df: pandas.DataFrame = pandas.concat([df0, df1])
-        del df0, df1
-        gc.collect()
-
+def load_train_table(options):
     with LoggingTimer(logger, "Load counter"):
-        counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
+        counter = read_counter(options.counter)
+    with LoggingTimer(logger, "Load dataframes"):
+        df = default_dataframe(counter)
     return roman_table(df, counter)
 
 
@@ -86,38 +71,32 @@ def get_contexts(df, before_set):
 
 
 @mem.cache
-def load_test_table():
-    df_test = pandas.read_csv(os.path.join(INPUT_PATH, 'en_test.csv'), na_values='', dtype={
+def load_test_table(options):
+    df_test = pandas.read_csv(options.test_file, na_values='', dtype={
         "sentence_id": int,
         "token_id": int,
         "before": str,
     })
 
     with LoggingTimer(logger, "Load counter"):
-        counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
+        counter = read_counter(options.counter)
     return roman_table(df_test, counter)
 
 
 @mem.cache
-def load_smaller_counter():
+def load_smaller_counter(options):
     with LoggingTimer(logger, "Load counter"):
-        counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
+        counter = read_counter(options.counter)
 
     before_set = set()
     with LoggingTimer(logger, "Load datasets"):
-        df0 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00000-of-00100'), 0,
-                                             os.path.join(WORKING_PATH, 'en-00000-of-00100.000.csv'),
-                                             os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
-        df1 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00001-of-00100'), 1,
-                                             os.path.join(WORKING_PATH, 'en-00001-of-00100.000.csv'),
-                                             os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
-        df_test = pandas.read_csv(os.path.join(INPUT_PATH, 'en_test.csv'), na_values='', dtype={
+        df = default_dataframe(counter)
+        df_test = pandas.read_csv(options.test_file, na_values='', dtype={
             "sentence_id": int,
             "token_id": int,
             "before": str,
         })
-        before_set = before_set.union(set(df0.before))
-        before_set = before_set.union(set(df1.before))
+        before_set = before_set.union(set(df.before))
         before_set = before_set.union(set(df_test.before))
 
     new_counter = defaultdict(dict)
@@ -129,7 +108,7 @@ def load_smaller_counter():
 
 def create_features_(df, counter):
     def get(sentence: List[str], index: int) -> str:
-        if 0 <= index and index < len(sentence):
+        if 0 <= index < len(sentence):
             return sentence[index].strip()
         else:
             return ''
@@ -140,6 +119,7 @@ def create_features_(df, counter):
             return int(word) if word.isdigit() else -1
         except ValueError:
             return -1
+
     def is_upper_begin(s: str) -> bool:
         return s[0].isupper() if len(s) > 0 else False
 
@@ -194,7 +174,8 @@ def create_features_(df, counter):
         features['prev_chapter'].append(get(sentence, token_id - 1).lower() in ['chapter', 'ch'])
         features['prev_volume'].append(get(sentence, token_id - 1).lower() in ['volume', 'vol'])
         features['next_corps'].append(get(sentence, token_id + 1).lower() == 'corps')
-        features['prev_part_mark_class'].append(get(sentence, token_id - 1).lower() in ['part', 'class', 'division', 'mark', 'grade', 'version'])
+        features['prev_part_mark_class'].append(
+            get(sentence, token_id - 1).lower() in ['part', 'class', 'division', 'mark', 'grade', 'version'])
         features['prev_double_quote'].append(get(sentence, token_id - 1).lower() == '"')
         features['prev_contain_alnum'].append(any(t.isalnum() for t in get(sentence, token_id - 1)))
         features['prev_entity'].append(doc[token_id - 1].ent_type if token_id > 0 else -100)
@@ -225,18 +206,15 @@ def create_features_(df, counter):
         features['prev_nolower'].append(counter_total(counter[prev.lower()]) == 0)
         features['prev_ltlower'].append(counter_total(counter[prev.lower()]) > counter_total(counter[prev]))
 
-
-
-
     columns = list(features.keys())
     for column in columns:
         res.loc[:, column] = features[column]
     return res, columns, 'class'
 
 
-def build_model(counter):
+def build_model(counter, options):
     with LoggingTimer(logger, "Load training dataset"):
-        df_train = load_train_table()
+        df_train = load_train_table(options)
 
     data, feature_columns, label_column = create_features_(df_train, counter)
     with LoggingTimer(logger, "feature_preprocessing"):
@@ -267,14 +245,15 @@ def build_model(counter):
 
 
 def main():
+    options = default_options()
     with LoggingTimer(logger, "Load training dataset"):
-        df_train = load_train_table()
+        df_train = load_train_table(options)
     with LoggingTimer(logger, "Load test dataset"):
-        df_test = load_test_table()
-    counter = load_smaller_counter()
+        df_test = load_test_table(options)
+    counter = load_smaller_counter(options)
 
     logger.info("Baseline accuracy: {}".format((df_train.prediction == df_train.after).mean()))
-    bst, encoder = build_model(counter)
+    bst, encoder = build_model(counter, options)
 
     with LoggingTimer(logger, "Predict class"):
         data, feature_columns, label_column = create_features_(df_test, counter)
@@ -285,7 +264,7 @@ def main():
         data['class'] = list(p_class)
 
     with LoggingTimer(logger, "Create new prediction"):
-        df_pred = pandas.read_csv(os.path.join(OUTPUT_PATH, '009.csv'), quoting=csv.QUOTE_NONNUMERIC)
+        df_pred = pandas.read_csv(options.input, quoting=csv.QUOTE_NONNUMERIC)
         new_after = []
         index2pred = dict()
         for sentence_id, token_id, before, c in zip(data.sentence_id, data.token_id, data.before, data['class']):
@@ -305,7 +284,7 @@ def main():
         for index, (i, after) in tqdm(enumerate(zip(df_pred.id, df_pred.after))):
             new_after.append(index2pred[i] if i in index2pred else after)
         df_pred['after'] = new_after
-        df_pred.to_csv(os.path.join(OUTPUT_PATH, '010.csv'), index=False, quoting=csv.QUOTE_NONNUMERIC)
+        df_pred.to_csv(options.output, index=False, quoting=csv.QUOTE_NONNUMERIC)
 
 
 if __name__ == '__main__':

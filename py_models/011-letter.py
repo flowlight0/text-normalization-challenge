@@ -1,5 +1,4 @@
 import csv
-import gc
 import os
 from collections import defaultdict
 from typing import List
@@ -13,9 +12,8 @@ from sklearn.preprocessing import LabelEncoder
 from spacy.tokens.doc import Doc
 from tqdm import tqdm
 
-from py_models.utils import token_concat, counter_total, counter_class_total
-from py_utils.base import default_logger, LoggingTimer, read_single_df_with_prediction, read_counter, DATA_INPUT_PATH, \
-    WORKING_PATH, OUTPUT_PATH, INPUT_PATH
+from py_models.utils import token_concat, default_options, default_dataframe, counter_total, counter_class_total
+from py_utils.base import default_logger, LoggingTimer, read_counter, OUTPUT_PATH, read_test
 
 mem = joblib.Memory(cachedir='cache', verbose=1)
 
@@ -45,22 +43,11 @@ def diverse_output(counter, s):
 
 
 @mem.cache
-def load_train_table():
-    with LoggingTimer(logger, "Load dataframes"):
-        df0 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00000-of-00100'), 0,
-                                             os.path.join(WORKING_PATH, 'en-00000-of-00100.000.csv'),
-                                             os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
-        df1 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00001-of-00100'), 1,
-                                             os.path.join(WORKING_PATH, 'en-00001-of-00100.000.csv'),
-                                             os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
-
-        df1['sentence_id'] += df0.sentence_id.max() + 1
-        df: pandas.DataFrame = pandas.concat([df0, df1])
-        del df0, df1
-        gc.collect()
-
+def load_train_table(options):
     with LoggingTimer(logger, "Load counter"):
-        counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
+        counter = read_counter(options.counter)
+    with LoggingTimer(logger, "Load dataframes"):
+        df = default_dataframe(counter)
     return letter_table(df, counter)
 
 
@@ -88,38 +75,23 @@ def get_contexts(df, before_set):
 
 
 @mem.cache
-def load_test_table():
-    df_test = pandas.read_csv(os.path.join(INPUT_PATH, 'en_test.csv'), na_values='', dtype={
-        "sentence_id": int,
-        "token_id": int,
-        "before": str,
-    })
-
+def load_test_table(options):
+    df_test = read_test(options.test_file)
     with LoggingTimer(logger, "Load counter"):
         counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
     return letter_table(df_test, counter)
 
 
 @mem.cache
-def load_smaller_counter():
+def load_smaller_counter(options):
     with LoggingTimer(logger, "Load counter"):
-        counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
+        counter = read_counter(options.counter)
 
     before_set = set()
     with LoggingTimer(logger, "Load datasets"):
-        df0 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00000-of-00100'), 0,
-                                             os.path.join(WORKING_PATH, 'en-00000-of-00100.000.csv'),
-                                             os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
-        df1 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00001-of-00100'), 1,
-                                             os.path.join(WORKING_PATH, 'en-00001-of-00100.000.csv'),
-                                             os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
-        df_test = pandas.read_csv(os.path.join(INPUT_PATH, 'en_test.csv'), na_values='', dtype={
-            "sentence_id": int,
-            "token_id": int,
-            "before": str,
-        })
-        before_set = before_set.union(set(df0.before))
-        before_set = before_set.union(set(df1.before))
+        df = default_dataframe(counter)
+        df_test = read_test(options.test_file)
+        before_set = before_set.union(set(df.before))
         before_set = before_set.union(set(df_test.before))
 
     new_counter = defaultdict(dict)
@@ -229,9 +201,9 @@ def create_features_(df, counter, letter_code):
     return res, columns, 'class'
 
 
-def build_model(counter, letter_code):
+def build_model(counter, letter_code, options):
     with LoggingTimer(logger, "Load training dataset"):
-        df_train = load_train_table()
+        df_train = load_train_table(options)
 
     data, feature_columns, label_column = create_features_(df_train, counter, letter_code)
     with LoggingTimer(logger, "feature_preprocessing"):
@@ -262,11 +234,12 @@ def build_model(counter, letter_code):
 
 
 def main():
+    options = default_options()
     with LoggingTimer(logger, "Load training dataset"):
-        df_train = load_train_table()
+        df_train = load_train_table(options)
     with LoggingTimer(logger, "Load test dataset"):
-        df_test = load_test_table()
-    counter = load_smaller_counter()
+        df_test = load_test_table(options)
+    counter = load_smaller_counter(options)
 
     print(df_train.shape, df_test.shape)
     vc = df_train.before.append(df_test.before).value_counts()
@@ -281,7 +254,7 @@ def main():
     print(letter_code)
 
     logger.info("Baseline accuracy: {}".format((df_train.prediction == df_train.after).mean()))
-    bst, encoder = build_model(counter, letter_code)
+    bst, encoder = build_model(counter, letter_code, options)
 
     with LoggingTimer(logger, "Predict class"):
         data, feature_columns, label_column = create_features_(df_test, counter, letter_code)
@@ -292,7 +265,7 @@ def main():
         data['class'] = list(p_class)
 
     with LoggingTimer(logger, "Create new prediction"):
-        df_pred = pandas.read_csv(os.path.join(OUTPUT_PATH, '010.csv'), quoting=csv.QUOTE_NONNUMERIC)
+        df_pred = pandas.read_csv(options.input, quoting=csv.QUOTE_NONNUMERIC)
         new_after = []
         index2pred = dict()
         for sentence_id, token_id, before, c in zip(data.sentence_id, data.token_id, data.before, data['class']):
@@ -312,7 +285,7 @@ def main():
         for index, (i, after) in tqdm(enumerate(zip(df_pred.id, df_pred.after))):
             new_after.append(index2pred[i] if i in index2pred else after)
         df_pred['after'] = new_after
-        df_pred.to_csv(os.path.join(OUTPUT_PATH, '011.csv'), index=False, quoting=csv.QUOTE_NONNUMERIC)
+        df_pred.to_csv(options.output, index=False, quoting=csv.QUOTE_NONNUMERIC)
 
 
 if __name__ == '__main__':

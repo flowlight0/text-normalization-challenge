@@ -1,9 +1,9 @@
+import gc
 import glob
 import os
 import time
 from logging import getLogger, StreamHandler, DEBUG, Formatter, Logger, FileHandler, INFO
 
-import gc
 import joblib
 import pandas
 
@@ -83,7 +83,7 @@ def read_counter(counter_file: str):
     return joblib.load(counter_file)
 
 
-def read_single_df_with_prediction(df_file: str, df_id: int, pred_file: str, counter_file: str):
+def read_single_df_with_prediction_(df_file: str, df_id: int, pred_file: str, counter):
     df_data = read_single_df(df_file, df_id)
     df_pred = pandas.read_csv(pred_file)
     assert len(df_data) == len(df_pred)
@@ -92,8 +92,19 @@ def read_single_df_with_prediction(df_file: str, df_id: int, pred_file: str, cou
     assert len(res) == len(df_data)
     del df_data, df_pred
 
-    counter = read_counter(counter_file)
     res['counter'] = res.before.astype(str).map(lambda s: s in counter)
     gc.collect()
 
     return res
+
+
+def read_single_df_with_prediction(df_file: str, df_id: int, pred_file: str, counter_file: str):
+    return read_single_df_with_prediction_(df_file, df_id, pred_file, read_counter(counter_file))
+
+
+def read_test(test_file: str):
+    return pandas.read_csv(test_file, na_values='', dtype={
+        "sentence_id": int,
+        "token_id": int,
+        "before": str,
+    })

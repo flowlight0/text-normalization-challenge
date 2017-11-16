@@ -1,3 +1,4 @@
+import argparse
 import csv
 import os
 
@@ -6,7 +7,7 @@ import pandas as pd
 import xgboost as xgb
 from sklearn.model_selection import train_test_split
 
-from py_utils.base import INPUT_PATH, default_logger, LoggingTimer, OUTPUT_PATH
+from py_utils.base import INPUT_PATH, default_logger, LoggingTimer
 
 mem = joblib.Memory(cachedir='cache', verbose=1)
 
@@ -59,11 +60,17 @@ def get_matrix(df_original, df_hyphen):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--input', type=str)
+    parser.add_argument('--output', type=str, default=None)
+    parser.add_argument('--test_file', type=str)
+    options = parser.parse_args()
+
     logger = default_logger(__file__)
     with LoggingTimer(logger, "Main"):
         with LoggingTimer(logger, "Read data frames"):
             df_train = pd.read_csv(os.path.join(INPUT_PATH, 'en_train.csv'))
-            df_test = pd.read_csv(os.path.join(INPUT_PATH, 'en_test.csv'))
+            df_test = pd.read_csv(options.test_file)
 
         with LoggingTimer(logger, "Filter by 'before = :'"):
             df_train_colon = df_train[df_train.before == ':']
@@ -94,9 +101,9 @@ def main():
             y_pred = (bst.predict(D_valid) > 0.5).astype(int)
             logger.info('valid prediction: %f', float((y_valid == y_pred).mean()))
 
-        df_pred = pd.read_csv(os.path.join(OUTPUT_PATH, '003.csv'))
+        df_pred = pd.read_csv(options.input)
         df_pred.loc[X_test.index, 'after'] = list(map(lambda b: ':' if b else 'to', bst.predict(D_test) > 0.5))
-        df_pred.to_csv(os.path.join(OUTPUT_PATH, '006.csv'), index=False, quoting=csv.QUOTE_NONNUMERIC)
+        df_pred.to_csv(options.output, index=False, quoting=csv.QUOTE_NONNUMERIC)
 
 
 if __name__ == '__main__':
