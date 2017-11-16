@@ -75,3 +75,8 @@ if [ ! -e data/output/016_2.csv ]; then
 PYTHONPATH=. python py_models/016-letter.py --input data/output/011_2.csv --counter ${COUNTER} --test_file ${TEST} \
 --output data/output/016_2.csv
 fi
+
+if [ ! -e data/output/017_2.csv ]; then
+PYTHONPATH=. python py_models/017-letter_v2.py --input data/output/011_2.csv --counter ${COUNTER} --test_file ${TEST} \
+--output data/output/017_2.csv
+fi
