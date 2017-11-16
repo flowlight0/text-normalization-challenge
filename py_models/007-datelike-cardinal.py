@@ -1,9 +1,9 @@
+import argparse
 import csv
 import gc
 import os
 import warnings
 from collections import defaultdict
-from logging import Logger
 from typing import List, Tuple
 
 import joblib
@@ -18,8 +18,8 @@ warnings.filterwarnings('ignore')
 import pandas
 import xgboost
 
-from py_utils.base import read_single_df_with_prediction, read_counter, default_logger, LoggingTimer, DATA_INPUT_PATH, \
-    WORKING_PATH, OUTPUT_PATH, INPUT_PATH
+from py_utils.base import read_counter, default_logger, LoggingTimer, DATA_INPUT_PATH, \
+    WORKING_PATH, read_single_df_with_prediction_
 
 mem = joblib.Memory(cachedir='cache', verbose=1)
 
@@ -138,37 +138,28 @@ def create_features_(df):
 
 
 @mem.cache
-def load_datelike_cardinals(logger: Logger) -> pandas.DataFrame:
-    cache_path = os.path.join(WORKING_PATH, '007_load_datelike_cardinals_cache.pkl')
-    if os.path.exists(cache_path):
-        logger.info("Find a cached file: %s", cache_path)
-        return joblib.load(cache_path)
+def load_datelike_cardinals(options) -> pandas.DataFrame:
+    with LoggingTimer(logger, "Load counter"):
+        counter = read_counter(options.counter)
 
-    df0 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00000-of-00100'), 0,
-                                         os.path.join(WORKING_PATH, 'en-00000-of-00100.000.csv'),
-                                         os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
-    df1 = read_single_df_with_prediction(os.path.join(DATA_INPUT_PATH, 'en-00001-of-00100'), 1,
-                                         os.path.join(WORKING_PATH, 'en-00001-of-00100.000.csv'),
-                                         os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
+    with LoggingTimer(logger, "Load df0"):
+        df0 = read_single_df_with_prediction_(os.path.join(DATA_INPUT_PATH, 'en-00000-of-00100'), 0,
+                                              os.path.join(WORKING_PATH, 'en-00000-of-00100.000_2.csv'), counter)
+    with LoggingTimer(logger, "Load df1"):
+        df1 = read_single_df_with_prediction_(os.path.join(DATA_INPUT_PATH, 'en-00001-of-00100'), 1,
+                                              os.path.join(WORKING_PATH, 'en-00001-of-00100.000_2.csv'), counter)
     df: pandas.DataFrame = pandas.concat([df0, df1])
     df.reset_index(drop=True, inplace=True)
     del df0, df1
     gc.collect()
-    counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
     df_datelike_cardinals = load_datelike_cardinals_train(df, counter=counter)
-    joblib.dump(df_datelike_cardinals, cache_path)
     return df_datelike_cardinals
 
 
 @mem.cache
-def create_train_features(logger: Logger):
-    cache_path = os.path.join(WORKING_PATH, '007_create_train_features_cache.pkl')
-    if os.path.exists(cache_path):
-        logger.info("Find a cached file: %s", cache_path)
-        return joblib.load(cache_path)
-
+def create_train_features(options):
     with LoggingTimer(logger, "load_datelike_cardinals"):
-        df_datelike_cardinals = load_datelike_cardinals(logger)
+        df_datelike_cardinals = load_datelike_cardinals(options)
 
     with LoggingTimer(logger, "create_featrues_"):
         data, feature_columns, label_column = create_features_(df_datelike_cardinals)
@@ -177,14 +168,12 @@ def create_train_features(logger: Logger):
         X, y = data[feature_columns], data[label_column]
         encoder = LabelEncoder()
         y = encoder.fit_transform(y)
-
-    joblib.dump((X, y, encoder), cache_path)
     return X, y, encoder
 
 
 @mem.cache
-def build_model(logger: Logger) -> Tuple[xgboost.Booster, LabelEncoder]:
-    X, y, encoder = create_train_features(logger)
+def build_model(options) -> Tuple[xgboost.Booster, LabelEncoder]:
+    X, y, encoder = create_train_features(options)
     X_train, X_valid, y_train, y_valid = train_test_split(X, y, test_size=0.3, random_state=2, stratify=y)
 
     D_train = xgboost.DMatrix(X_train, label=y_train)
@@ -203,7 +192,7 @@ def build_model(logger: Logger) -> Tuple[xgboost.Booster, LabelEncoder]:
 
 
 @mem.cache
-def build_test_data():
+def build_test_data(options):
     def counter_total(d):
         return sum([sum(d[cls].values()) for cls in d.keys()])
 
@@ -225,12 +214,12 @@ def build_test_data():
         sen_df = df.merge(tmp_df, on=['sentence_id'], how='inner')
         return sen_df.groupby(by=['sentence_id']).apply(inner_token_concat)
 
-    df_test = pandas.read_csv(os.path.join(INPUT_PATH, 'en_test.csv'), na_values='', dtype={
+    df_test = pandas.read_csv(options.test_file, na_values='', dtype={
         "sentence_id": int,
         "token_id": int,
         "before": str,
     })
-    counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
+    counter = read_counter(options.counter)
 
     df_test['counter'] = df_test.before.map(lambda s: s in counter).values
     df_filtered = df_test[df_test['counter']]
@@ -250,35 +239,44 @@ def build_test_data():
     return data, feature_columns, label_column
 
 
-def main(logger: Logger):
-    with LoggingTimer(logger, "Main"):
-        bst, encoder = build_model(logger)
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--input', type=str)
+    parser.add_argument('--output', type=str, default=None)
+    parser.add_argument('--test_file', type=str)
+    parser.add_argument('--counter', type=str)
+    options = parser.parse_args()
 
-        with LoggingTimer(logger, "create_featrues_"):
-            data, feature_columns, _ = build_test_data()
+    bst, encoder = build_model(options)
 
-        with LoggingTimer(logger, "feature_preprocessing"):
-            X_test = data[feature_columns]
-            D_test = xgboost.DMatrix(X_test)
-            p_test = bst.predict(D_test)
-            p_class = encoder.inverse_transform(p_test.astype(int))
-            data['class'] = list(p_class)
+    with LoggingTimer(logger, "create_featrues_"):
+        data, feature_columns, _ = build_test_data(options)
 
-        with LoggingTimer(logger, "Create new prediction"):
-            df_pred = pandas.read_csv(os.path.join(OUTPUT_PATH, '006.csv'), quoting=csv.QUOTE_NONNUMERIC)
-            new_after = []
-            index2pred = dict()
-            counter = read_counter(os.path.join(OUTPUT_PATH, 'counter-6-100.light.pkl'))
-            for sentence_id, token_id, before, c in zip(data.sentence_id, data.token_id, data.before, data['class']):
-                key = "{}_{}".format(sentence_id, token_id)
-                value = counter[str(before)][c].most_common(1)[0][0]
-                index2pred[key] = value
+    with LoggingTimer(logger, "feature_preprocessing"):
+        X_test = data[feature_columns]
+        D_test = xgboost.DMatrix(X_test)
+        p_test = bst.predict(D_test)
+        p_class = encoder.inverse_transform(p_test.astype(int))
+        data['class'] = list(p_class)
 
-            for index, (i, after) in tqdm(enumerate(zip(df_pred.id, df_pred.after))):
-                new_after.append(index2pred[i] if i in index2pred else after)
-            df_pred['after'] = new_after
-            df_pred.to_csv(os.path.join(OUTPUT_PATH, '007.csv'), index=False, quoting=csv.QUOTE_NONNUMERIC)
+    with LoggingTimer(logger, "Create new prediction"):
+        df_pred = pandas.read_csv(options.input, quoting=csv.QUOTE_NONNUMERIC)
+        new_after = []
+        index2pred = dict()
+        counter = read_counter(options.counter)
+
+        for sentence_id, token_id, before, c in zip(data.sentence_id, data.token_id, data.before, data['class']):
+            key = "{}_{}".format(sentence_id, token_id)
+            value = counter[str(before)][c].most_common(1)[0][0]
+            index2pred[key] = value
+
+        for index, (i, after) in tqdm(enumerate(zip(df_pred.id, df_pred.after))):
+            new_after.append(index2pred[i] if i in index2pred else after)
+        df_pred['after'] = new_after
+        df_pred.to_csv(options.output, index=False, quoting=csv.QUOTE_NONNUMERIC)
 
 
 if __name__ == '__main__':
-    main(default_logger(__file__))
+    logger = default_logger(__file__)
+    with LoggingTimer(logger, "Main"):
+        main()
