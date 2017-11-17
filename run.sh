@@ -96,6 +96,11 @@ PYTHONPATH=. python py_models/020-digit.py --input data/output/019_2.csv --count
 --output data/output/020_2.csv
 fi
 
+if [ ! -e data/output/021_2.csv ]; then
+PYTHONPATH=. python py_models/021-money.py --input data/output/020_2.csv --counter ${COUNTER} --test_file ${TEST} \
+--output data/output/021_2.csv
+fi
+
 
 
 #if [ ! -e data/output/018_2.csv ]; then
