@@ -40,7 +40,7 @@ def letters_transformer(s):
 
 def main():
     options = default_options()
-    data = load_prediction(options)
+    data = load_prediction(options.test_file, options.counter)
     data = data[data['class'] == 'LETTERS']
     data['after'] = data.before.map(letters_transformer).values
     logger.info("Data.shape: {}".format(data.shape))

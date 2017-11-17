@@ -1,11 +1,11 @@
 import argparse
-
+import gc
 import os
 
-import gc
 import pandas
+from tqdm import tqdm
 
-from py_utils.base import read_single_df_with_prediction_, DATA_INPUT_PATH, WORKING_PATH, OUTPUT_PATH
+from py_utils.base import read_single_df_with_prediction_, DATA_INPUT_PATH, WORKING_PATH
 
 
 def token_concat(group):
@@ -42,5 +42,32 @@ def default_dataframe(counter):
 def counter_total(d):
     return sum([sum(d[cls].values()) for cls in d.keys()])
 
+
 def counter_class_total(d, cls):
     return sum(d[cls].values())
+
+
+def apply_transformation(data, options):
+    index2pred = dict()
+    for sentence_id, token_id, after in zip(data.sentence_id, data.token_id, data.after):
+        key = "{}_{}".format(sentence_id, token_id)
+        index2pred[key] = after
+    new_after = []
+    df_pred = pandas.read_csv(options.input)
+    for index, (i, after) in tqdm(enumerate(zip(df_pred.id, df_pred.after))):
+        new_after.append(index2pred[i] if i in index2pred else after)
+    df_pred['after'] = new_after
+    return df_pred
+
+digit_mapping = {
+    '0': 'o',
+    '1': 'one',
+    '2': 'two',
+    '3': 'three',
+    '4': 'four',
+    '5': 'five',
+    '6': 'six',
+    '7': 'seven',
+    '8': 'eight',
+    '9': 'nine',
+}

@@ -12,7 +12,7 @@ from spacy.tokens.doc import Doc
 from tqdm import tqdm
 
 from py_models.utils import token_concat, default_dataframe
-from py_utils.base import default_logger, read_counter, LoggingTimer, OUTPUT_PATH, WORKING_PATH
+from py_utils.base import default_logger, read_counter, LoggingTimer, OUTPUT_PATH, WORKING_PATH, read_test
 
 mem = joblib.Memory(cachedir='cache', verbose=1)
 logger = default_logger(__file__)
@@ -34,7 +34,8 @@ def create_features(full_df, row_selector):
     with LoggingTimer(logger, "Get contexts"):
         context_df = get_contexts(full_df, before_set)
         context_df.reset_index(inplace=True)
-        context_df = full_df[full_df.before.astype(str).isin(before_set)].merge(context_df, on=['sentence_id'], how='inner')
+        context_df = full_df[full_df.before.astype(str).isin(before_set)].merge(context_df, on=['sentence_id'],
+                                                                                how='inner')
     return _create_features(context_df)
 
 
@@ -187,6 +188,18 @@ def build_model():
                         params=params, early_stopping_rounds=10)
     return bst, encoder
 
+@mem.cache
+def load_prediction(test_file, counter):
+    bst, encoder = build_model()
+    df_test = read_test(test_file)
+    counter = read_counter(counter)
+    data, features, _, = create_features(df_test, default_row_selector(counter))
+    X_test = data[features]
+    D_test = xgboost.DMatrix(X_test)
+    p_test = bst.predict(D_test)
+    p_class = encoder.inverse_transform(p_test.astype(int))
+    data['class'] = list(p_class)
+    return data
 
 if __name__ == '__main__':
     # Most stats are in 012-not-found.ipynb
