@@ -106,6 +106,11 @@ PYTHONPATH=. python py_models/022-cardinal.py --input data/output/021_2.csv --co
 --output data/output/022_2.csv
 fi
 
+if [ ! -e data/output/023_2.csv ]; then
+PYTHONPATH=. python py_models/023-measure.py --input data/output/022_2.csv --counter ${COUNTER} --test_file ${TEST} \
+--output data/output/023_2.csv
+fi
+
 
 
 #if [ ! -e data/output/018_2.csv ]; then
